@@ -1,0 +1,22 @@
+# Variáveis de ambiente e segredos (NUNCA versionar .env)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Dados locais e artefatos de runtime do n8n / SQLite
+n8n_data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

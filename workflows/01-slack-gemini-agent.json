@@ -1,0 +1,235 @@
+{
+  "name": "01 - Slack + Gemini Support Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "trigger": [
+          "app_mention"
+        ],
+        "watchWorkspace": true,
+        "options": {}
+      },
+      "id": "b1f2c3d4-0001-4000-8000-000000000001",
+      "name": "Slack Trigger",
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "brightpath-slack-agent-trigger"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-no-bot-id",
+              "leftValue": "={{ $json.bot_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-has-text",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b1f2c3d4-0002-4000-8000-000000000002",
+      "name": "Filter Human Messages",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const event = $input.first().json;\nconst rawText = typeof event.text === 'string' ? event.text : '';\nconst cleanText = rawText.replace(/<@[^>]+>/g, '').replace(/\\s+/g, ' ').trim();\nconst threadTs = event.thread_ts || event.ts;\nconst channelId = event.channel;\nconst userId = event.user;\nconst sessionId = `${channelId}:${threadTs}`;\n\nreturn [\n  {\n    json: {\n      cleanText: cleanText || 'Olá! Como você pode me ajudar?',\n      rawText,\n      threadTs,\n      channelId,\n      userId,\n      sessionId,\n      eventTs: event.ts,\n    },\n  },\n];"
+      },
+      "id": "b1f2c3d4-0003-4000-8000-000000000003",
+      "name": "Normalize Slack Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.cleanText }}",
+        "options": {
+          "systemMessage": "You are BrightPath Co-Pilot, the internal Enterprise AI Support Agent for BrightPath Consulting.\n\nGuidelines:\n- Be concise, helpful, and professional.\n- Always reply in the same language as the user (Portuguese or English).\n- Format responses cleanly for Slack using mrkdwn (*bold*, _italic_, bullet lists, inline `code`). Do not use Markdown headings (#) or Markdown tables.\n- IMPORTANT: Your RAG Knowledge Base and Google Workspace MCP tools are NOT connected yet in this phase. Do NOT invent or guess internal BrightPath Consulting policies, SLAs, approval limits, emails, or schedules. If asked about specific company policies, clearly state that the Knowledge Base will be connected in the next phase and offer to help with general questions in the meantime."
+        }
+      },
+      "id": "b1f2c3d4-0004-4000-8000-000000000004",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "b1f2c3d4-0005-4000-8000-000000000005",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        640,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalize Slack Event').item.json.sessionId }}",
+        "contextWindowLength": 10
+      },
+      "id": "b1f2c3d4-0006-4000-8000-000000000006",
+      "name": "Thread Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        860,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Normalize Slack Event').item.json.channelId }}",
+          "mode": "id"
+        },
+        "text": "={{ $json.output }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $('Normalize Slack Event').item.json.threadTs }}"
+            }
+          }
+        }
+      },
+      "id": "b1f2c3d4-0007-4000-8000-000000000007",
+      "name": "Reply in Slack Thread",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1060,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Slack Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter Human Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Human Messages": {
+      "main": [
+        [
+          {
+            "node": "Normalize Slack Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Slack Event": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Thread Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Reply in Slack Thread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
