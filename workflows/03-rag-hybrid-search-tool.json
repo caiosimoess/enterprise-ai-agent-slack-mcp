@@ -1,0 +1,234 @@
+{
+  "name": "03 - RAG Hybrid Search Tool (Supabase pgvector)",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query",
+              "type": "string"
+            },
+            {
+              "name": "match_count",
+              "type": "number"
+            },
+            {
+              "name": "session_id",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "d3f4e5f6-0001-4000-8000-000000000001",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json || {};\nconst rawQuery = typeof input.query === 'string' ? input.query.trim() : String(input.query || '').trim();\nif (!rawQuery) {\n  throw new Error('Search query cannot be empty.');\n}\nconst parsedCount = Number(input.match_count);\nconst matchCount = Number.isFinite(parsedCount) && parsedCount > 0\n  ? Math.min(Math.max(Math.round(parsedCount), 1), 10)\n  : 5;\nconst sessionId = typeof input.session_id === 'string' && input.session_id.trim()\n  ? input.session_id.trim()\n  : null;\n\nreturn [\n  {\n    json: {\n      query: rawQuery.slice(0, 1000),\n      match_count: matchCount,\n      session_id: sessionId,\n      startedAt: Date.now()\n    }\n  }\n];"
+      },
+      "id": "d3f4e5f6-0002-4000-8000-000000000002",
+      "name": "Prepare Search Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'models/gemini-embedding-001', taskType: 'RETRIEVAL_QUERY', outputDimensionality: 1536, content: { parts: [{ text: $json.query }] } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "d3f4e5f6-0003-4000-8000-000000000003",
+      "name": "Embed Query (Gemini 1536d)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const EXPECTED_DIM = 1536;\n\nfunction l2Normalize(vec) {\n  if (!Array.isArray(vec) || vec.length !== EXPECTED_DIM) {\n    throw new Error(`Expected ${EXPECTED_DIM}-dim query vector, received ${Array.isArray(vec) ? vec.length : typeof vec}`);\n  }\n  let sumSq = 0;\n  for (let i = 0; i < vec.length; i++) {\n    const v = Number(vec[i]);\n    if (!Number.isFinite(v)) {\n      throw new Error(`Non-finite query embedding value at index ${i}`);\n    }\n    sumSq += v * v;\n  }\n  const norm = Math.sqrt(sumSq);\n  if (norm === 0) {\n    throw new Error('Cannot L2-normalize a zero-length query vector');\n  }\n  return vec.map((v) => Number(v) / norm);\n}\n\nconst prep = $('Prepare Search Query').first().json;\nconst raw = $input.first().json && $input.first().json.embedding && $input.first().json.embedding.values;\nconst normalized = l2Normalize(raw);\n\nreturn [\n  {\n    json: {\n      query: prep.query,\n      match_count: prep.match_count,\n      session_id: prep.session_id,\n      startedAt: prep.startedAt,\n      embedding_literal: '[' + normalized.join(',') + ']'\n    }\n  }\n];"
+      },
+      "id": "d3f4e5f6-0004-4000-8000-000000000004",
+      "name": "L2-Normalize Query Vector",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, doc_id, version, section_id, section_title, classification, source_file, content, metadata, semantic_similarity, fts_rank, rrf_score FROM public.hybrid_search_documents($1::text, $2::vector(1536), $3::int, 1.0, 1.0, 50, ARRAY['Public', 'Internal'], 0.35, '{}'::jsonb);",
+        "options": {
+          "queryReplacement": "={{ [ $json.query, $json.embedding_literal, $json.match_count ] }}"
+        }
+      },
+      "id": "d3f4e5f6-0005-4000-8000-000000000005",
+      "name": "Hybrid Search (pgvector + FTS RRF)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "alwaysOutputData": true,
+      "position": [
+        1000,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('Prepare Search Query').first().json;\nconst rows = $input.all()\n  .map((item) => item.json)\n  .filter((r) => r && r.id != null && typeof r.content === 'string' && r.content.trim().length > 0);\n\nconst latencyMs = Math.max(0, Date.now() - Number(prep.startedAt || Date.now()));\n\nif (rows.length === 0) {\n  return [\n    {\n      json: {\n        formattedContext: 'NO_RELEVANT_KB_RESULTS: No matching BrightPath Consulting Knowledge Base entries were found above the relevance threshold.',\n        session_id: prep.session_id,\n        query_text: prep.query,\n        retrieved_doc_ids_json: JSON.stringify([]),\n        retrieved_sections_json: JSON.stringify([]),\n        top_rrf_score: null,\n        top_semantic_similarity: null,\n        result_count: 0,\n        latency_ms: latencyMs\n      }\n    }\n  ];\n}\n\nconst docIds = [];\nconst sections = [];\nconst formattedBlocks = rows.map((r, idx) => {\n  const docId = String(r.doc_id || 'UNKNOWN');\n  const version = String(r.version || '1.0');\n  const sectionId = String(r.section_id || '');\n  const sectionTitle = String(r.section_title || '');\n  const classification = String(r.classification || 'Internal');\n  const rrf = Number.isFinite(Number(r.rrf_score)) ? Number(r.rrf_score).toFixed(4) : 'n/a';\n  const sim = Number.isFinite(Number(r.semantic_similarity)) ? Number(r.semantic_similarity).toFixed(4) : 'n/a';\n  if (!docIds.includes(docId)) docIds.push(docId);\n  sections.push(`${docId}:${sectionId}`);\n  return `[Result ${idx + 1} | Source: ${docId} v${version} | Section ${sectionId} — ${sectionTitle} | Classification: ${classification} | RRF: ${rrf} | Semantic: ${sim}]\\n${r.content.trim()}`;\n});\n\nconst topRrf = Number.isFinite(Number(rows[0].rrf_score)) ? Number(rows[0].rrf_score) : null;\nconst maxSim = rows.reduce((acc, r) => {\n  const s = Number(r.semantic_similarity);\n  return Number.isFinite(s) && s > acc ? s : acc;\n}, -Infinity);\n\nreturn [\n  {\n    json: {\n      formattedContext: formattedBlocks.join('\\n\\n---\\n\\n'),\n      session_id: prep.session_id,\n      query_text: prep.query,\n      retrieved_doc_ids_json: JSON.stringify(docIds),\n      retrieved_sections_json: JSON.stringify(sections),\n      top_rrf_score: topRrf,\n      top_semantic_similarity: Number.isFinite(maxSim) ? maxSim : null,\n      result_count: rows.length,\n      latency_ms: latencyMs\n    }\n  }\n];"
+      },
+      "id": "d3f4e5f6-0006-4000-8000-000000000006",
+      "name": "Format Grounded Context & Audit Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.rag_audit_logs (session_id, query_text, retrieved_doc_ids, retrieved_sections, top_rrf_score, top_semantic_similarity, result_count, latency_ms) VALUES ($1, $2, ARRAY(SELECT jsonb_array_elements_text($3::jsonb)), ARRAY(SELECT jsonb_array_elements_text($4::jsonb)), $5::double precision, $6::double precision, $7::int, $8::int) RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.session_id, $json.query_text, $json.retrieved_doc_ids_json, $json.retrieved_sections_json, $json.top_rrf_score, $json.top_semantic_similarity, $json.result_count, $json.latency_ms ] }}"
+        }
+      },
+      "id": "d3f4e5f6-0007-4000-8000-000000000007",
+      "name": "Write RAG Audit Log",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "onError": "continueRegularOutput",
+      "position": [
+        1520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $('Format Grounded Context & Audit Payload').first().json;\nreturn [\n  {\n    json: {\n      response: payload.formattedContext\n    }\n  }\n];"
+      },
+      "id": "d3f4e5f6-0008-4000-8000-000000000008",
+      "name": "Return Tool Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Search Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Search Query": {
+      "main": [
+        [
+          {
+            "node": "Embed Query (Gemini 1536d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed Query (Gemini 1536d)": {
+      "main": [
+        [
+          {
+            "node": "L2-Normalize Query Vector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "L2-Normalize Query Vector": {
+      "main": [
+        [
+          {
+            "node": "Hybrid Search (pgvector + FTS RRF)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hybrid Search (pgvector + FTS RRF)": {
+      "main": [
+        [
+          {
+            "node": "Format Grounded Context & Audit Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Grounded Context & Audit Payload": {
+      "main": [
+        [
+          {
+            "node": "Write RAG Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write RAG Audit Log": {
+      "main": [
+        [
+          {
+            "node": "Return Tool Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

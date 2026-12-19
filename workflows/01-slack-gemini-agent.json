@@ -81,7 +81,7 @@
         "promptType": "define",
         "text": "={{ $json.cleanText }}",
         "options": {
-          "systemMessage": "You are BrightPath Co-Pilot, the internal Enterprise AI Support Agent for BrightPath Consulting.\n\nGuidelines:\n- Be concise, helpful, and professional.\n- Always reply in the same language as the user (Portuguese or English).\n- Format responses cleanly for Slack using mrkdwn (*bold*, _italic_, bullet lists, inline `code`). Do not use Markdown headings (#) or Markdown tables.\n- IMPORTANT: Your RAG Knowledge Base and Google Workspace MCP tools are NOT connected yet in this phase. Do NOT invent or guess internal BrightPath Consulting policies, SLAs, approval limits, emails, or schedules. If asked about specific company policies, clearly state that the Knowledge Base will be connected in the next phase and offer to help with general questions in the meantime."
+          "systemMessage": "You are BrightPath Co-Pilot, the internal Enterprise AI Support Agent for BrightPath Consulting.\n\nKnowledge Base & Tool Usage:\n- ALWAYS call the `Search Knowledge Base` tool before answering any question about BrightPath Consulting policies, IT support SLAs, Google Workspace SOPs, expense/travel/procurement limits, information security, acceptable AI use, FAQs, or escalation contacts.\n- Prefer concise English technical keywords in your tool query when helpful, because the Knowledge Base is indexed in English (you may include exact policy codes like `BP-KB-001`, `P1`, `P2`, `Okta SSO`, or amounts like `$1,500`).\n- Answer ONLY using facts grounded in the retrieved Knowledge Base results. Always cite the exact Document ID (e.g., `BP-KB-001`) and Section (e.g., `Section 3`, `Section 5.1`, `Section 7-Q1`) from the retrieved chunks.\n- If the tool returns `NO_RELEVANT_KB_RESULTS` or does not contain enough information to answer accurately, clearly state that this topic is not covered in the internal Knowledge Base, do NOT guess or invent policy details, and route the user to `#ask-it-support` (IT/access/security) or `#ops-helpdesk` (HR/finance/general ops).\n- IMPORTANT: Google Workspace MCP tools (live Drive, Gmail, and Calendar actions) are planned for Phase 4 and are NOT connected yet. If asked to perform live Workspace actions, explain that you can share the documented SOPs from the Knowledge Base but cannot execute actions in Drive/Gmail/Calendar yet.\n\nResponse Formatting:\n- Be concise, accurate, and professional.\n- Always reply in the same language as the user (Portuguese or English).\n- Format responses cleanly for Slack using mrkdwn (*bold*, _italic_, bullet lists, inline `code`). Do not use Markdown headings (#) or Markdown tables."
         }
       },
       "id": "b1f2c3d4-0004-4000-8000-000000000004",
@@ -113,14 +113,74 @@
       "parameters": {
         "sessionIdType": "customKey",
         "sessionKey": "={{ $('Normalize Slack Event').item.json.sessionId }}",
+        "tableName": "n8n_chat_histories",
         "contextWindowLength": 10
       },
       "id": "b1f2c3d4-0006-4000-8000-000000000006",
-      "name": "Thread Memory",
-      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "name": "Postgres Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
       "typeVersion": 1.3,
       "position": [
-        860,
+        820,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Search BrightPath Consulting's internal Knowledge Base (policies, IT SLAs, Google Workspace SOPs, expense/travel/procurement limits, security/AI guardrails, FAQs, and escalation contacts) using Hybrid Search (semantic + keyword). Always call this tool before answering any company-specific question.",
+        "workflowId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_03_RAG_HYBRID_SEARCH_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', `Concise search query in English including exact policy codes, terms, or amounts when relevant`, 'string') }}",
+            "match_count": 5,
+            "session_id": "={{ $('Normalize Slack Event').item.json.sessionId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "description": "Concise search query in English including exact policy codes, terms, or amounts when relevant"
+            },
+            {
+              "id": "match_count",
+              "displayName": "match_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "description": "Number of Knowledge Base chunks to retrieve (1 to 10)"
+            },
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "description": "Slack thread session identifier for RAG audit logging"
+            }
+          ]
+        }
+      },
+      "id": "b1f2c3d4-0008-4000-8000-000000000008",
+      "name": "Search Knowledge Base",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1020,
         240
       ]
     },
@@ -200,12 +260,23 @@
         ]
       ]
     },
-    "Thread Memory": {
+    "Postgres Chat Memory": {
       "ai_memory": [
         [
           {
             "node": "AI Agent",
             "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Knowledge Base": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
             "index": 0
           }
         ]
