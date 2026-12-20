@@ -3,6 +3,17 @@
 #   docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
 services:
   n8n:
+    environment:
+      # e2-micro (1 GB RAM + pd-standard HDD swap) stability tuning
+      - NODE_OPTIONS=--max-old-space-size=512
+      - DB_SQLITE_POOL_SIZE=10
+      - DB_SQLITE_VACUUM_ON_STARTUP=false
+      - N8N_INSIGHTS_ENABLED=false
+      - N8N_VERSION_NOTIFICATIONS_ENABLED=false
+      - N8N_HIRING_BANNER_ENABLED=false
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=72
+      - EXECUTIONS_DATA_PRUNE_MAX_COUNT=200
     logging:
       driver: "json-file"
       options:
