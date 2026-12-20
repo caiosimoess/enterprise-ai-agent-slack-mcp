@@ -3,17 +3,26 @@
 #   docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
 services:
   n8n:
+    mem_limit: 650m
+    memswap_limit: 1536m
     environment:
       # e2-micro (1 GB RAM + pd-standard HDD swap) stability tuning
-      - NODE_OPTIONS=--max-old-space-size=512
-      - DB_SQLITE_POOL_SIZE=10
+      - NODE_OPTIONS=--max-old-space-size=384
+      - N8N_RUNNERS_ENABLED=false
+      - DB_SQLITE_POOL_SIZE=3
       - DB_SQLITE_VACUUM_ON_STARTUP=false
       - N8N_INSIGHTS_ENABLED=false
       - N8N_VERSION_NOTIFICATIONS_ENABLED=false
       - N8N_HIRING_BANNER_ENABLED=false
+      - N8N_TEMPLATES_ENABLED=false
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
+      - EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=72
       - EXECUTIONS_DATA_PRUNE_MAX_COUNT=200
+    healthcheck:
+      interval: 90s
+      timeout: 10s
     logging:
       driver: "json-file"
       options:
@@ -24,6 +33,7 @@ services:
     image: caddy:2-alpine
     container_name: enterprise-ai-agent-caddy
     restart: unless-stopped
+    mem_limit: 100m
     depends_on:
       n8n:
         condition: service_healthy
