@@ -1,0 +1,38 @@
+# Production override for GCP Always Free (e2-micro + 2 GB swap)
+# Usage:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
+services:
+  n8n:
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: enterprise-ai-agent-caddy
+    restart: unless-stopped
+    depends_on:
+      n8n:
+        condition: service_healthy
+    env_file:
+      - ../.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy_data:
+    name: enterprise_ai_agent_caddy_data
+  caddy_config:
+    name: enterprise_ai_agent_caddy_config

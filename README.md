@@ -98,14 +98,20 @@ Both ingestion and search call `gemini-embedding-001` via REST (`embedContent`) 
 .
 ├── .env.example                                   # Environment variable template (GCP e2-micro ready)
 ├── docker/
-│   └── docker-compose.yml                         # Hardened n8n container with read-only docs/workflows mounts
+│   ├── Caddyfile                                  # Reverse proxy with automatic TLS & unbuffered MCP streaming
+│   ├── Dockerfile.cloudrun                        # Serverless image for Google Cloud Run (Supabase Postgres backend)
+│   ├── docker-compose.yml                         # Hardened n8n container with read-only docs/workflows mounts
+│   └── docker-compose.prod.yml                    # Production override (Caddy + log rotation for GCP e2-micro)
 ├── docs/
 │   ├── slack-app-manifest.yaml                    # One-click Slack App manifest (minimal bot scopes)
 │   ├── sample-kb-doc.md                           # BrightPath Consulting internal handbook (BP-KB-001 v2.4)
 │   ├── phase-3-supabase-rag-setup.md              # Step-by-step Supabase pgvector + RAG setup guide
-│   └── phase-4-google-workspace-mcp-setup.md      # Step-by-step Google OAuth2 + MCP Server setup guide
+│   ├── phase-4-google-workspace-mcp-setup.md      # Step-by-step Google OAuth2 + MCP Server setup guide
+│   ├── phase-5-cloud-run-deploy.md                # Serverless deployment guide for Google Cloud Run (Free Tier)
+│   └── phase-5-gcp-always-free-deploy.md          # 24/7 deployment guide for GCP Always Free (e2-micro)
 ├── scripts/
-│   └── 01-supabase-rag-schema.sql                 # Idempotent Postgres DDL, indexes, RLS & hybrid search RPC
+│   ├── 01-supabase-rag-schema.sql                 # Idempotent Postgres DDL, indexes, RLS & hybrid search RPC
+│   └── gcp-vm-bootstrap.sh                        # Idempotent Ubuntu 24.04 bootstrap (2 GB swap, Docker, UFW)
 └── workflows/
     ├── 01-slack-gemini-agent.json                 # Main Slack agent (RAG + Postgres memory + MCP client)
     ├── 02-rag-kb-ingestion.json                   # Markdown-aware chunking, MRL embeddings & idempotent upsert
@@ -139,6 +145,10 @@ Both ingestion and search call `gemini-embedding-001` via REST (`embedContent`) 
 
 5. **Run initial KB ingestion**
    - Execute [`workflows/02-rag-kb-ingestion.json`](workflows/02-rag-kb-ingestion.json) manually to index [`docs/sample-kb-doc.md`](docs/sample-kb-doc.md) (`25` chunks across Sections `1`–`8`, `7/7` Markdown tables preserved intact).
+
+6. **Deploy to GCP Always Free (optional)**
+   - **Option A — Serverless (Google Cloud Run):** Follow [`docs/phase-5-cloud-run-deploy.md`](docs/phase-5-cloud-run-deploy.md) using [`docker/Dockerfile.cloudrun`](docker/Dockerfile.cloudrun) with `DB_TYPE=postgresdb` (`n8n` schema in Supabase) and Cloud Scheduler keep-alive (`$0` external IPv4 cost).
+   - **Option B — Always-On VM (`e2-micro`):** Follow [`docs/phase-5-gcp-always-free-deploy.md`](docs/phase-5-gcp-always-free-deploy.md) to run [`scripts/gcp-vm-bootstrap.sh`](scripts/gcp-vm-bootstrap.sh) and launch `n8n` + **Caddy** automatic HTTPS via [`docker/docker-compose.prod.yml`](docker/docker-compose.prod.yml) (no cold starts).
 
 ### Connecting External MCP Clients (Claude Desktop / Cursor)
 
@@ -194,7 +204,7 @@ LIMIT 10;
 - [x] **Phase 2:** Slack Bot + Gemini Support Agent in threads.
 - [x] **Phase 3:** Hybrid RAG (`pgvector` + FTS RRF), MRL `1536d` embeddings, idempotent ingestion, persistent Postgres memory, RLS & audit logging.
 - [x] **Phase 4:** Streamable HTTP Google Workspace MCP Server, Human-in-the-Loop drafts, deterministic calendar reference & Focus-Block hard gate.
-- [ ] **Phase 5B:** 24/7 deployment on GCP Always Free (`e2-micro` + 2 GB swap + automated HTTPS reverse proxy).
+- [x] **Phase 5B:** 24/7 deployment kit for GCP Always Free (`e2-micro` + 2 GB swap + Caddy automated HTTPS + log rotation).
 
 ---
 

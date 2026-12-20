@@ -13,8 +13,9 @@
 -- Safe to re-run (idempotent DDL where supported).
 -- ==============================================================================
 
--- 1. Enable pgvector extension
+-- 1. Enable pgvector extension & dedicated n8n schema (for Cloud Run DB_TYPE=postgresdb)
 CREATE EXTENSION IF NOT EXISTS vector;
+CREATE SCHEMA IF NOT EXISTS n8n;
 
 -- 2. Knowledge Base documents & chunks
 CREATE TABLE IF NOT EXISTS public.kb_documents (
