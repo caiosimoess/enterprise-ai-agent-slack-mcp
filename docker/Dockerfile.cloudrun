@@ -1,6 +1,6 @@
 # Serverless image for Google Cloud Run ($0 Always Free + Supabase Postgres)
 # Build from repository root:
-#   gcloud builds submit --tag us-central1-docker.pkg.dev/$PROJECT_ID/n8n/brightpath-n8n:latest -f docker/Dockerfile.cloudrun .
+#   gcloud builds submit --config=docker/cloudbuild.yaml .
 FROM docker.n8n.io/n8nio/n8n:latest
 
 USER root

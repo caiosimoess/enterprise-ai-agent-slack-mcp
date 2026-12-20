@@ -1,0 +1,11 @@
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-f"
+      - "docker/Dockerfile.cloudrun"
+      - "-t"
+      - "us-central1-docker.pkg.dev/$PROJECT_ID/n8n/brightpath-n8n:latest"
+      - "."
+images:
+  - "us-central1-docker.pkg.dev/$PROJECT_ID/n8n/brightpath-n8n:latest"

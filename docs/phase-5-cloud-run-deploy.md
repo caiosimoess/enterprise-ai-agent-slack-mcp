@@ -51,14 +51,18 @@ No [Google Cloud Console](https://console.cloud.google.com) → **Billing → Bu
 
 ## 3. Build e Deploy no Cloud Run (`us-central1`)
 
-A partir da **raiz do repositório**, faça o build usando [Dockerfile.cloudrun](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/docker/Dockerfile.cloudrun):
+Se estiver no **Cloud Shell**, primeiro clone o repositório (ou faça `git pull`) e entre na pasta do projeto:
+
+```bash
+git clone https://github.com/<SEU-USUARIO>/enterprise-ai-agent-slack-mcp.git
+cd enterprise-ai-agent-slack-mcp
+```
+
+A partir da **raiz do repositório**, faça o build usando [cloudbuild.yaml](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/docker/cloudbuild.yaml) + [Dockerfile.cloudrun](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/docker/Dockerfile.cloudrun):
 
 ```bash
 # 1. Build da imagem (com docs/ e workflows/ embutidos)
-gcloud builds submit \
-  --tag us-central1-docker.pkg.dev/${PROJECT_ID}/n8n/brightpath-n8n:latest \
-  -f docker/Dockerfile.cloudrun \
-  .
+gcloud builds submit --config=docker/cloudbuild.yaml .
 
 # 2. Gerar chave de criptografia para esta instância (salve em local seguro!)
 export N8N_KEY=$(openssl rand -hex 32)
