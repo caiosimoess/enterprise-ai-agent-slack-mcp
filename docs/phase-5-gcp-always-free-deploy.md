@@ -80,7 +80,7 @@ No terminal (ou botão **SSH** do Console GCP):
 gcloud compute ssh brightpath-n8n --zone=us-central1-a
 ```
 
-Na VM, clone o repositório e rode o script idempotente [gcp-vm-bootstrap.sh](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/scripts/gcp-vm-bootstrap.sh):
+Na VM, clone o repositório e rode o script idempotente [gcp-vm-bootstrap.sh](../scripts/gcp-vm-bootstrap.sh):
 
 ```bash
 git clone https://github.com/<SEU-USUARIO>/enterprise-ai-agent-slack-mcp.git
@@ -133,7 +133,7 @@ TZ=America/Sao_Paulo
 Suba os containers (`n8n` + `caddy` com rotação de logs `10m x 3` e `flush_interval -1` para MCP):
 
 ```bash
-docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
+docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
 ```
 
 ---
@@ -162,7 +162,7 @@ docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up
 
 ```bash
 # Status dos containers
-docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml ps
+docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.prod.yml ps
 
 # Memória RAM e swap (confirme 2.0Gi em Swap)
 free -h

@@ -19,7 +19,7 @@ CREATE SCHEMA IF NOT EXISTS n8n;
 
 Isso mantém as tabelas internas do n8n (workflows, credenciais criptografadas, execuções) separadas das suas tabelas RAG (`public.kb_documents`, `public.n8n_chat_histories`, `public.rag_audit_logs`).
 
-*(Esse comando também já foi incluído no início de [01-supabase-rag-schema.sql](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/scripts/01-supabase-rag-schema.sql).)*
+*(Esse comando também já foi incluído no início de [01-supabase-rag-schema.sql](../scripts/01-supabase-rag-schema.sql).)*
 
 ---
 
@@ -58,7 +58,7 @@ git clone https://github.com/<SEU-USUARIO>/enterprise-ai-agent-slack-mcp.git
 cd enterprise-ai-agent-slack-mcp
 ```
 
-A partir da **raiz do repositório**, faça o build usando [cloudbuild.yaml](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/docker/cloudbuild.yaml) + [Dockerfile.cloudrun](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/docker/Dockerfile.cloudrun):
+A partir da **raiz do repositório**, faça o build usando [cloudbuild.yaml](../docker/cloudbuild.yaml) + [Dockerfile.cloudrun](../docker/Dockerfile.cloudrun):
 
 ```bash
 # 1. Build da imagem (com docs/ e workflows/ embutidos)

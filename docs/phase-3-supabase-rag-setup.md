@@ -25,7 +25,7 @@ Este guia configura a camada persistente de **Hybrid Search** (`pgvector` HNSW +
 ## 2. Executar o Schema SQL
 
 1. No painel do Supabase, abra **SQL Editor**.
-2. Copie todo o conteúdo de [01-supabase-rag-schema.sql](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/scripts/01-supabase-rag-schema.sql) e execute (**Run**).
+2. Copie todo o conteúdo de [01-supabase-rag-schema.sql](../scripts/01-supabase-rag-schema.sql) e execute (**Run**).
 3. Confirme que as 3 tabelas foram criadas com RLS habilitado:
    - `public.kb_documents` (índice HNSW `vector(1536)` + GIN `fts` + GIN `metadata`)
    - `public.n8n_chat_histories`
@@ -58,24 +58,24 @@ Este guia configura a camada persistente de **Hybrid Search** (`pgvector` HNSW +
 
 Os arquivos JSON ficam montados em `/data/workflows/` dentro do container e também podem ser importados pela UI do n8n (**Workflows → Import from File**):
 
-1. Importe [02-rag-kb-ingestion.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/02-rag-kb-ingestion.json):
+1. Importe [02-rag-kb-ingestion.json](../workflows/02-rag-kb-ingestion.json):
    - Vincule a credencial **Google Gemini(PaLM) API** no nó `Generate Gemini Embedding (1536d)`.
    - Vincule a credencial **Postgres** nos nós `Delete Existing Doc Chunks (Idempotent)` e `Upsert Chunk into Supabase`.
    - Salve (deixe inativo — execução manual ou agendada).
 
-2. Importe [03-rag-hybrid-search-tool.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/03-rag-hybrid-search-tool.json):
+2. Importe [03-rag-hybrid-search-tool.json](../workflows/03-rag-hybrid-search-tool.json):
    - Vincule a credencial **Google Gemini(PaLM) API** no nó `Embed Query (Gemini 1536d)`.
    - Vincule a credencial **Postgres** nos nós `Hybrid Search (pgvector + FTS RRF)` e `Write RAG Audit Log`.
    - Salve e **ative** o workflow. Copie o **ID** dele da URL (`/workflow/<ID>`).
 
-3. Atualize/re-importe [01-slack-gemini-agent.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/01-slack-gemini-agent.json):
+3. Atualize/re-importe [01-slack-gemini-agent.json](../workflows/01-slack-gemini-agent.json):
    - Vincule **Slack API** em `Slack Trigger` e `Reply in Slack Thread`.
    - Vincule **Google Gemini(PaLM) API** em `Google Gemini Chat Model`.
    - Vincule **Postgres** em `Postgres Chat Memory`.
    - No nó `Search Knowledge Base`, selecione o workflow **`03 - RAG Hybrid Search Tool (Supabase pgvector)`** (substituindo `REPLACE_WITH_03_RAG_HYBRID_SEARCH_WORKFLOW_ID`).
    - Salve e **ative** o workflow.
 
-4. Importe [04-supabase-keepalive.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/04-supabase-keepalive.json):
+4. Importe [04-supabase-keepalive.json](../workflows/04-supabase-keepalive.json):
    - Vincule a credencial **Postgres** em `Ping Supabase Postgres`.
    - Salve e **ative** o workflow.
 
@@ -84,7 +84,7 @@ Os arquivos JSON ficam montados em `/data/workflows/` dentro do container e tamb
 ## 5. Executar a Ingestão Inicial
 
 1. Abra **`02 - RAG KB Ingestion (Supabase pgvector)`** e clique em **Test workflow** / **Execute workflow**.
-   - O glob `/data/docs/*kb*.md` garante que apenas documentos de Knowledge Base (como [sample-kb-doc.md](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/docs/sample-kb-doc.md)) sejam indexados — guias de setup como este arquivo são ignorados automaticamente.
+   - O glob `/data/docs/*kb*.md` garante que apenas documentos de Knowledge Base (como [sample-kb-doc.md](./sample-kb-doc.md)) sejam indexados — guias de setup como este arquivo são ignorados automaticamente.
 2. No nó final `Summarize Ingestion`, confirme `status: "completed"` e `embedding_dimensions: 1536`.
 3. Valide no SQL Editor do Supabase:
 

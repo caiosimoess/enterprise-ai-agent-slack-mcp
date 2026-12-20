@@ -4,8 +4,8 @@ Este guia expõe um **MCP Server real** (*Model Context Protocol*, transporte `h
 
 ## Arquitetura Resumida
 
-- **MCP Server:** [05-google-workspace-mcp-server.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/05-google-workspace-mcp-server.json) (`mcpTrigger` v2, endpoint `/mcp/google-workspace`, `bearerAuth`).
-- **MCP Client no Agente:** nó `Google Workspace MCP` (`mcpClientTool` v1.2) em [01-slack-gemini-agent.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/01-slack-gemini-agent.json) apontando via loopback interno para `http://127.0.0.1:5678/mcp/google-workspace`.
+- **MCP Server:** [05-google-workspace-mcp-server.json](../workflows/05-google-workspace-mcp-server.json) (`mcpTrigger` v2, endpoint `/mcp/google-workspace`, `bearerAuth`).
+- **MCP Client no Agente:** nó `Google Workspace MCP` (`mcpClientTool` v1.2) em [01-slack-gemini-agent.json](../workflows/01-slack-gemini-agent.json) apontando via loopback interno para `http://127.0.0.1:5678/mcp/google-workspace`.
 - **5 Ferramentas Expostas:**
   1. `Search Google Drive Files` *(somente leitura, limite 10)*
   2. `Search Gmail Messages` *(somente leitura, limite 5)*
@@ -62,7 +62,7 @@ Usando o **mesmo Client ID e Client Secret** do Passo 1, crie 3 credenciais no n
 
 ## 3. Importar e Ativar o MCP Server (`05`)
 
-1. No n8n, crie um novo workflow → menu **`...` → Import from File** → selecione [05-google-workspace-mcp-server.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/05-google-workspace-mcp-server.json).
+1. No n8n, crie um novo workflow → menu **`...` → Import from File** → selecione [05-google-workspace-mcp-server.json](../workflows/05-google-workspace-mcp-server.json).
 2. Vincule as credenciais:
    - `Google Workspace MCP Server` → **MCP Bearer Auth**
    - `Search Google Drive Files` → **Google Drive OAuth2 API**
@@ -78,7 +78,7 @@ Usando o **mesmo Client ID e Client Secret** do Passo 1, crie 3 credenciais no n
 
 1. Abra o workflow **`01 - Slack + Gemini Support Agent`**.
 2. Pressione **`Cmd + A` → `Delete`** para limpar o canvas antigo.
-3. Clique em **`...` → Import from File** → selecione [01-slack-gemini-agent.json](file:///Users/caiosimoes/Documents/GitHub/enterprise-ai-agent-slack-mcp/workflows/01-slack-gemini-agent.json).
+3. Clique em **`...` → Import from File** → selecione [01-slack-gemini-agent.json](../workflows/01-slack-gemini-agent.json).
 4. Reconecte as credenciais:
    - `Slack Trigger` e `Reply in Slack Thread` → **Slack API**
    - `Google Gemini Chat Model` → **Google Gemini(PaLM) API**

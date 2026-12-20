@@ -1,6 +1,6 @@
 # Production override for GCP Always Free (e2-micro + 2 GB swap)
 # Usage:
-#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
+#   docker compose --env-file .env -f docker/docker-compose.yml -f docker/docker-compose.prod.yml up -d
 services:
   n8n:
     mem_limit: 650m
@@ -37,8 +37,8 @@ services:
     depends_on:
       n8n:
         condition: service_healthy
-    env_file:
-      - ../.env
+    environment:
+      - DOMAIN=${DOMAIN:?Set DOMAIN in .env and pass --env-file .env}
     ports:
       - "80:80"
       - "443:443"

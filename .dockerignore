@@ -1,0 +1,22 @@
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Controle de versão
+.git
+.gitignore
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode
+.idea
+*.swp
+*.swo
+
+# Dados locais e artefatos de runtime do n8n / SQLite
+n8n_data
+*.sqlite*
+*.db
+*.log
